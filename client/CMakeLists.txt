@@ -1,6 +1,11 @@
 
 
-add_executable("client_demo" "main.cpp")
+set(HEADER_FILES
+    "Includes/Player.hpp"
+    "Includes/PlayerInformation.hpp"
+)
+
+add_executable("client_demo")
 
 include(Dependencies.cmake)
 
@@ -9,6 +14,13 @@ target_link_libraries(client_demo
     ws2_32
     mswsock
     raylib
+)
+
+target_sources(client_demo
+    PUBLIC 
+        ${HEADER_FILES}
+    PRIVATE
+        main.cpp
 )
 
 
