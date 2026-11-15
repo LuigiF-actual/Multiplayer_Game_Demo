@@ -3,6 +3,9 @@
 set(HEADER_FILES
     "Includes/Player.hpp"
     "Includes/PlayerInformation.hpp"
+    "Includes/TCPConnetion.hpp"
+    "Includes/ClientSettings.hpp"
+    "Includes/IPaddress.hpp"
 )
 
 add_executable("client_demo")

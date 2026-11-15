@@ -9,7 +9,10 @@
 class Player
 {
   public:
-    Player(size_t t_PlayerId) : m_PlayerId(t_PlayerId) {}
+    Player(int t_PlayerId) 
+        : 
+        m_PlayerId(t_PlayerId) 
+    {}
 
     void Update()
     {
@@ -33,7 +36,7 @@ class Player
         m_Body.y = newPos.y;
     }
 
-    size_t m_PlayerId{};
+    int m_PlayerId{};
 
   private:
     void MovePlr()

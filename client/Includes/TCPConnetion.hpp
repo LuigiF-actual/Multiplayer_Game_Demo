@@ -1,0 +1,113 @@
+#pragma once
+
+#include <iostream>
+#include <array>
+#include <ranges>
+#include <optional>
+
+#include "asio.hpp"
+
+#include "Player.hpp"
+#include "ClientSettings.hpp"
+#include "IPaddress.hpp"
+
+using asio::ip::tcp;
+
+class TcpHandler
+{
+  public:
+	TcpHandler(asio::io_context& t_IoContext,IPandPort t_IpPort , std::array<std::optional<Player>,ClSettings::MAX_PLAYERS>& t_OtherPlayers)
+        : 
+        m_Socket(t_IoContext),
+        m_Players(t_OtherPlayers)
+    {
+        tcp::endpoint server(asio::ip::make_address(t_IpPort.IP), t_IpPort.port);
+        m_Socket.connect(server);
+    }
+
+    void startReading()
+    {
+        asio::async_read_until(
+            m_Socket, m_Response, '\n',
+            [this](const std::error_code& error, std::size_t bytes)
+            {   
+
+                if (error)
+                {
+                    std::cerr << "TCP connection ended: "
+                              << error.message() << '\n';
+                    return;
+                }
+
+                std::istream input(&m_Response);
+                std::string line;
+                std::getline(input, line);
+
+                auto svCommand = line | std::views::split(',') | std::ranges::to<std::vector<std::string>>();
+                
+                if (svCommand[0] == "NEWID")
+                {
+                    std::cout << "Giving Id to client" << svCommand[1] << "\n";
+                    std::istringstream iss(svCommand[1]);
+                    iss >> m_ClientId;
+                }
+                else if(svCommand[0] == "NEWPLAYER")
+                {
+                    std::cout << "New player: " << svCommand[1] << '\n';
+                       
+                    auto slot = std::ranges::find_if(m_Players, [](const auto& player) { return !player.has_value(); });
+
+                    if (slot != m_Players.end())
+				    {
+					    slot->emplace(std::stoi(svCommand[1]));
+				    }
+				    else
+				    {
+					    std::cout << "All player slots are full\n";
+				    }
+
+                }
+                else if (svCommand[0] == "PLAYERLEAVE")
+                {
+				    std::cout << "A player ahs left :( : " << svCommand[1] << '\n';
+
+				    int idToRemove = std::stoi(svCommand[1]);
+
+				    auto slotToRemove = std::ranges::find_if(m_Players,
+				                                             [idToRemove](const auto& player)
+				                                             {
+					                                             if (player->m_PlayerId == idToRemove)
+					                                             {
+						                                             return true;
+					                                             }
+					                                             return false;
+				                                             });
+
+				    if (slotToRemove != m_Players.end())
+				    {
+					    slotToRemove->reset();
+				    }
+
+                }
+                else
+                {
+                    std::cout << "Server message: " << line << '\n';
+                }
+
+                startReading(); 
+            }
+        );
+    }
+    
+    int getPlayerId() const
+    {
+        return m_ClientId;
+    }
+
+private:
+    int m_ClientId{};
+    std::array<std::optional<Player>, ClSettings::MAX_PLAYERS> m_Players;
+    tcp::socket m_Socket;
+    asio::streambuf m_Response;
+
+};
