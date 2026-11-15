@@ -1,23 +1,21 @@
+
 #include <iostream>
 
-
-int num()
-{
-    return 1;
-}
-
-class Evil
-{
-
-private:
-    int evil;
-};
+#include "raylib.h"
 
 
 int main()
 {
-    int a;
-    num();
+    InitWindow(720, 720, "Client");
 
 	std::cout << "Hello From client\n";
+
+    while (!WindowShouldClose())
+    {
+        BeginDrawing();
+        EndDrawing();
+    }
+
+    CloseWindow();
+
 }
