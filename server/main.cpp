@@ -1,14 +1,33 @@
+
+#include <string>
 #include <iostream>
 
 #include "asio.hpp"
 
+#include "Includes/TCPServer.hpp"
+
+void getServerPorts(int& t_Port)
+{
+	std::cout << "Please Enter a number to be served as the server port try to pick a big number 10'000 - 64'000 \n";
+	std::cout << "Port number: ";
+	std::cin >> t_Port;
+}
 
 int main()
 {
-	asio::io_context io;
-	std::cout << "Hello From server\n";
-	asio::steady_timer t(io, asio::chrono::seconds(5));
-	t.wait();
-	std::cout << "Hellow world again 5 secs in the future!!!\n";
+	int serverPort;
+	getServerPorts(serverPort);
+
+	std::cout << "Starting Server!\n";
+	std::cout << "Port: " << serverPort << "\n";
+	
+	asio::io_context mainContext;
+	tcp_server tcpHandler{mainContext, serverPort};
+
+
+	while (true)
+	{
+		mainContext.poll();
+	}
 
 }

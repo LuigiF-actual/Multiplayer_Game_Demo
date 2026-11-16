@@ -1,6 +1,6 @@
 
 set(HEADER_FILES
-    ""
+    "Includes/TCPServer.hpp"
 )
 
 set(SOURCES_FILES
