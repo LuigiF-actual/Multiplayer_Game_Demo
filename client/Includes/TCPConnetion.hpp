@@ -21,6 +21,7 @@ class TcpHandler
         m_Socket(t_IoContext),
         m_Players(t_OtherPlayers)
     {
+		std::cout << "Making connection to server IP: " << t_IpPort.IP << " : " << t_IpPort.port << "\n";
         tcp::endpoint server(asio::ip::make_address(t_IpPort.IP), t_IpPort.port);
         m_Socket.connect(server);
     }
@@ -31,6 +32,7 @@ class TcpHandler
             m_Socket, m_Response, '\n',
             [this](const std::error_code& error, std::size_t bytes)
             {   
+                
 
                 if (error)
                 {
@@ -39,15 +41,20 @@ class TcpHandler
                     return;
                 }
 
+
+                std::cout << "TCP connection started!";
+
                 std::istream input(&m_Response);
                 std::string line;
                 std::getline(input, line);
 
                 auto svCommand = line | std::views::split(',') | std::ranges::to<std::vector<std::string>>();
+
                 
                 if (svCommand[0] == "NEWID")
                 {
-                    std::cout << "Giving Id to client" << svCommand[1] << "\n";
+                    std::cout << "Received id from server" << svCommand[1] << "\n";
+
                     std::istringstream iss(svCommand[1]);
                     iss >> m_ClientId;
                 }
@@ -59,7 +66,8 @@ class TcpHandler
 
                     if (slot != m_Players.end())
 				    {
-					    slot->emplace(std::stoi(svCommand[1]));
+					    std::cout << "Putting player in slot\n";
+					    slot->emplace(Player{std::stoi(svCommand[1])});
 				    }
 				    else
 				    {
@@ -106,7 +114,7 @@ class TcpHandler
 
 private:
     int m_ClientId{};
-    std::array<std::optional<Player>, ClSettings::MAX_PLAYERS> m_Players;
+    std::array<std::optional<Player>, ClSettings::MAX_PLAYERS>& m_Players;
     tcp::socket m_Socket;
     asio::streambuf m_Response;
 

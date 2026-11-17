@@ -1,3 +1,4 @@
+#pragma once
 
 #ifdef _WIN32
 #define NOGDI
@@ -41,23 +42,23 @@ class Player
   private:
     void MovePlr()
     {
-        float dt = GetFrameTime();
+        float deltaT = GetFrameTime();
 
         if (IsKeyDown(KEY_W))
         {
-            m_Body.y -= m_Speed * dt;
+			m_Body.y -= m_Speed * deltaT;
         }
         if (IsKeyDown(KEY_S))
         {
-            m_Body.y += m_Speed * dt;
+			m_Body.y += m_Speed * deltaT;
         }
         if (IsKeyDown(KEY_A))
         {
-            m_Body.x -= m_Speed * dt;
+			m_Body.x -= m_Speed * deltaT;
         }
         if (IsKeyDown(KEY_D))
         {
-            m_Body.x += m_Speed * dt;
+			m_Body.x += m_Speed * deltaT;
         }
     }
 

@@ -26,12 +26,18 @@ target_sources(client_demo
         main.cpp
 )
 
-
+find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 
 find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 
 if(CLANG_TIDY_EXE)
-    set_target_properties(client_demo PROPERTIES
-        CXX_CLANG_TIDY "${CLANG_TIDY_EXE}"
-    )
+    if(MSVC)
+        set_target_properties(client_demo PROPERTIES
+            CXX_CLANG_TIDY "${CLANG_TIDY_EXE};--extra-arg=/EHsc"
+        )
+    else()
+        set_target_properties(client_demo PROPERTIES
+            CXX_CLANG_TIDY "${CLANG_TIDY_EXE}"
+        )
+    endif()
 endif()

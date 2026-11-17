@@ -22,12 +22,9 @@ int main()
 	std::cout << "Port: " << serverPort << "\n";
 	
 	asio::io_context mainContext;
-	tcp_server tcpHandler{mainContext, serverPort};
+	tcp_server tcpHandler{mainContext, 10'000};
 
 
-	while (true)
-	{
-		mainContext.poll();
-	}
+	mainContext.run();
 
 }
