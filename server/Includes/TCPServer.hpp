@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <ranges>
+#include <functional>
 
 #include <thread>
 
@@ -42,6 +43,8 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 
 		asio::async_write(m_Socket, asio::buffer(m_Message),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+
+		m_ConnectionId = t_NewId;
 	}
 
 	void newPlayerConnected(int t_NewPlrId)
@@ -50,6 +53,56 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 		auto self = shared_from_this();
 		asio::async_write(m_Socket, asio::buffer(m_NewPlrMsg),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}
+
+	void playerDisconnected(int t_NewPlrId)
+	{
+		m_LeavePlrMsg = "PLAYERLEAVE," + std::to_string(t_NewPlrId) + "\n";
+		auto self = shared_from_this();
+		asio::async_write(m_Socket, asio::buffer(m_NewPlrMsg),
+		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}
+
+	void checkForDisconnection()
+	{
+
+		auto self = shared_from_this();
+
+		asio::async_read_until(m_Socket, m_Response, "\n", [this](const std::error_code& error, std::size_t bytes) 
+		{
+			
+			if (error)
+			{
+				if (error == asio::error::eof)
+				{
+					std::cout << "Client disconnected\n";
+					m_WarnServer(m_ConnectionId);
+				}
+				else if (error != asio::error::operation_aborted)
+				{
+					std::cerr << "TCP read error: " << error.message() << '\n';
+					m_WarnServer(m_ConnectionId);
+				}
+
+				return;
+			}
+
+
+			checkForDisconnection();
+
+		});
+
+	}
+
+	void setDisconnectFunc(std::function<void(int)> t_WarnServer)
+	{
+		m_WarnServer = t_WarnServer;
+	}
+
+
+	int getConnectionId()
+	{
+		return m_ConnectionId;
 	}
 
   private:
@@ -62,9 +115,13 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	void handle_write(const std::error_code& e, size_t b)
 	{}
 
+	int m_ConnectionId{};
 	tcp::socket m_Socket;
 	std::string m_Message;
 	std::string m_NewPlrMsg;
+	std::string m_LeavePlrMsg;
+	asio::streambuf m_Response;
+	std::function<void(int)> m_WarnServer;
 };
 
 struct OnlineUser
@@ -93,7 +150,7 @@ class tcp_server
 
         m_Acceptor.async_accept(new_connection->socket(),
 		                        std::bind(&tcp_server::handle_accept, this, new_connection, asio::placeholders::error));
-
+	
 	}
 
 	void handle_accept(tcp_connection::pointer t_New_connection, const std::error_code& t_Error) 
@@ -104,6 +161,8 @@ class tcp_server
 		{
 			std::cout << "Connection started!\n";
 			t_New_connection->start(m_CurrentId);
+			t_New_connection->setDisconnectFunc([this](int skt) { disconnectUser(skt); });
+			t_New_connection->checkForDisconnection();
 
 			auto slot = std::ranges::find_if(m_OnlineUsers, [](const auto& player) { return !player.has_value(); });
 
@@ -126,6 +185,41 @@ class tcp_server
 			m_CurrentId++;
 		}
 		start_accept();
+	}
+
+	void disconnectUser(int t_DisconnectedId)
+	{
+		std::cout << "Player Disconnected!!!!\n";
+
+		auto disconnectedUser = std::ranges::find_if(
+		    m_OnlineUsers, [t_DisconnectedId](const auto& player)
+		    { return player.has_value() && (player->user->getConnectionId() == t_DisconnectedId); });
+
+		if (disconnectedUser != m_OnlineUsers.end())
+		{
+			std::cout << "Found Disconnected\n";
+			for (const auto& users : m_OnlineUsers)
+			{
+				if (users)
+				{
+					users->user->playerDisconnected(t_DisconnectedId);
+				}
+			}
+			disconnectedUser->reset();
+		}
+
+
+
+		/* for (auto& user : m_OnlineUsers)
+		{
+			if (user)
+			{
+				if (user->user->getConnectionId() == t_DisconnectedId)
+				{
+					std::cout << "Found disconnected\n";
+				}
+			}
+		}*/
 	}
 
   private:
