@@ -1,6 +1,7 @@
 
 set(HEADER_FILES
     "Includes/TCPServer.hpp"
+    "Includes/ColorDef.hpp"
 )
 
 set(SOURCES_FILES

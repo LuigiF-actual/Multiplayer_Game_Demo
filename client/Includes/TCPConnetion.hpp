@@ -4,6 +4,7 @@
 #include <array>
 #include <ranges>
 #include <optional>
+#include <format>
 
 #include "asio.hpp"
 
@@ -83,12 +84,8 @@ class TcpHandler
 
 				    auto slotToRemove = std::ranges::find_if(m_Players,
 				                                             [idToRemove](const auto& player)
-				                                             {
-					                                             if (player->m_PlayerId == idToRemove)
-					                                             {
-						                                             return true;
-					                                             }
-					                                             return false;
+				                                             { 
+                                                                return player && player->m_PlayerId == idToRemove;
 				                                             });
 
 				    if (slotToRemove != m_Players.end())
@@ -97,6 +94,25 @@ class TcpHandler
 				    }
 
                 }
+
+                else if (svCommand[0] == "CHANGECOLOR")
+                {
+				    int idToSearch = std::stoi(svCommand[1]);
+
+                    auto slotToChange = std::ranges::find_if(m_Players, [idToSearch](const auto& player)
+				                                             { 
+                                                                return player && player->m_PlayerId == idToSearch;
+				                                             });    
+
+                    if (slotToChange != m_Players.end())
+				    {
+					    std::cout << "Changed player color\n";
+					    slotToChange->value().setPlayerColor({static_cast<unsigned char>(std::stoi(svCommand[2])),
+					                                          static_cast<unsigned char>(std::stoi(svCommand[3])), static_cast<unsigned char>(std::stoi(svCommand[4])), 255});
+				    }
+
+                }
+
                 else
                 {
                     std::cout << "Server message: " << line << '\n';
@@ -106,6 +122,20 @@ class TcpHandler
             }
         );
     }
+
+    void testMsg()
+    {
+		m_Message = "TEST,\n";
+		asio::async_write(m_Socket, asio::buffer(m_Message),
+		                  [this](const std::error_code& e, size_t b) { this->handle_write(e, b); });
+    }
+
+    void playerChangeColor(Color t_Color)
+    {
+		m_Message = std::format("CHANGECOLOR,{},{},{}\n", t_Color.r, t_Color.g, t_Color.b);
+		asio::async_write(m_Socket, asio::buffer(m_Message),
+		                  [this](const std::error_code& e, size_t b) { this->handle_write(e, b); });
+    }
     
     int getPlayerId() const
     {
@@ -113,9 +143,16 @@ class TcpHandler
     }
 
 private:
+
+    void handle_write(const std::error_code& e, size_t b) 
+    {
+
+    }
+
+private:
     int m_ClientId{};
     std::array<std::optional<Player>, ClSettings::MAX_PLAYERS>& m_Players;
     tcp::socket m_Socket;
     asio::streambuf m_Response;
-
+    std::string m_Message;
 };

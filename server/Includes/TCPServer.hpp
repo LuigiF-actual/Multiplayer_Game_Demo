@@ -7,10 +7,13 @@
 #include <string>
 #include <ranges>
 #include <functional>
+#include <format>
 
 #include <thread>
 
 #include "asio.hpp"
+
+#include "ColorDef.hpp"
 
 
 using asio::ip::tcp;
@@ -23,11 +26,6 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	static pointer create(asio::io_context& t_IoContext)
 	{
 		return pointer{new tcp_connection(t_IoContext)};
-	}
-
-	~tcp_connection()
-	{
-		std::cout << "GoodBye :(";
 	}
 
 	tcp::socket& socket()
@@ -49,7 +47,7 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 
 	void newPlayerConnected(int t_NewPlrId)
 	{
-		m_NewPlrMsg = "NEWPLAYER," + std::to_string(t_NewPlrId) + "\n";
+		m_NewPlrMsg = std::format("NEWPLAYER,{}\n", t_NewPlrId);
 		auto self = shared_from_this();
 		asio::async_write(m_Socket, asio::buffer(m_NewPlrMsg),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
@@ -57,38 +55,68 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 
 	void playerDisconnected(int t_NewPlrId)
 	{
-		m_LeavePlrMsg = "PLAYERLEAVE," + std::to_string(t_NewPlrId) + "\n";
+		m_LeavePlrMsg = std::format("PLAYERLEAVE,{}\n", t_NewPlrId);
+
 		auto self = shared_from_this();
-		asio::async_write(m_Socket, asio::buffer(m_NewPlrMsg),
+		asio::async_write(m_Socket, asio::buffer(m_LeavePlrMsg),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
 	}
 
-	void checkForDisconnection()
+	void playerChangeColor(int t_PlrId,int t_RgbR, int t_RgbG, int t_RgbB)
+	{
+		m_PlrChangeColor = std::format("CHANGECOLOR,{},{},{},{}\n", t_PlrId, t_RgbR, t_RgbG, t_RgbB);
+
+		auto self = shared_from_this();
+		asio::async_write(m_Socket, asio::buffer(m_PlrChangeColor),
+		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}
+
+	void playerChangeColor(int t_PlrId, Color t_Color)
+	{
+		m_PlrChangeColor = std::format("CHANGECOLOR,{},{},{},{}\n", t_PlrId, t_Color.r, t_Color.g, t_Color.b);
+
+		auto self = shared_from_this();
+		asio::async_write(m_Socket, asio::buffer(m_PlrChangeColor),
+		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}
+
+	void receiveMessages()
 	{
 
 		auto self = shared_from_this();
 
 		asio::async_read_until(m_Socket, m_Response, "\n", [this](const std::error_code& error, std::size_t bytes) 
 		{
-			
 			if (error)
 			{
 				if (error == asio::error::eof)
 				{
 					std::cout << "Client disconnected\n";
-					m_WarnServer(m_ConnectionId);
+					m_WarnPlrLeft(m_ConnectionId);
 				}
 				else if (error != asio::error::operation_aborted)
 				{
 					std::cerr << "TCP read error: " << error.message() << '\n';
-					m_WarnServer(m_ConnectionId);
+					m_WarnPlrLeft(m_ConnectionId);
 				}
-
 				return;
 			}
 
 
-			checkForDisconnection();
+			std::istream input(&m_Response);
+			std::string line;
+			std::getline(input, line);
+			auto clientMsg = line | std::views::split(',') | std::ranges::to<std::vector<std::string>>();
+
+			if (clientMsg[0] == "CHANGECOLOR")
+			{
+				m_PlrColorChange(m_ConnectionId, std::stoi(clientMsg[1]), std::stoi(clientMsg[2]),
+				                 std::stoi(clientMsg[3]));
+			}
+
+
+
+			receiveMessages();
 
 		});
 
@@ -96,9 +124,13 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 
 	void setDisconnectFunc(std::function<void(int)> t_WarnServer)
 	{
-		m_WarnServer = t_WarnServer;
+		m_WarnPlrLeft = t_WarnServer;
 	}
 
+	void setPlrColorChange(std::function<void(int,int,int,int)> t_PlrColorChange)
+	{
+		m_PlrColorChange = t_PlrColorChange;
+	}
 
 	int getConnectionId()
 	{
@@ -120,14 +152,17 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	std::string m_Message;
 	std::string m_NewPlrMsg;
 	std::string m_LeavePlrMsg;
+	std::string m_PlrChangeColor;
 	asio::streambuf m_Response;
-	std::function<void(int)> m_WarnServer;
+	std::function<void(int)> m_WarnPlrLeft;
+	std::function<void(int,int,int,int)> m_PlrColorChange;
 };
 
 struct OnlineUser
 {
 	int id{};
 	tcp_connection::pointer user;
+	Color color{230,41,55}; //RED default color both in client and server
 };
 
 class tcp_server
@@ -138,10 +173,10 @@ class tcp_server
 	{
 		std::cout << "At server\n";
 		start_accept();
-	}
+	} 
 
   private:
-	void start_accept()
+	void start_accept() 
 	{
 
 		tcp_connection::pointer new_connection{tcp_connection::create(m_IoContext)};
@@ -155,14 +190,16 @@ class tcp_server
 
 	void handle_accept(tcp_connection::pointer t_New_connection, const std::error_code& t_Error) 
 	{
-		std::cout << "Connection started2!\n";
 
 		if (!t_Error)
 		{
 			std::cout << "Connection started!\n";
 			t_New_connection->start(m_CurrentId);
 			t_New_connection->setDisconnectFunc([this](int skt) { disconnectUser(skt); });
-			t_New_connection->checkForDisconnection();
+			t_New_connection->setPlrColorChange([this](int t_Id, int t_R, int t_G, int t_B)
+			                                    { changePlrColor(t_Id, t_R, t_G, t_B); });
+
+			t_New_connection->receiveMessages();
 
 			auto slot = std::ranges::find_if(m_OnlineUsers, [](const auto& player) { return !player.has_value(); });
 
@@ -174,6 +211,7 @@ class tcp_server
 					plr->user->newPlayerConnected(m_CurrentId);
 
 					t_New_connection->newPlayerConnected(plr->id);
+					t_New_connection->playerChangeColor(plr->id, plr->color);
 				}
 			}
 
@@ -189,15 +227,12 @@ class tcp_server
 
 	void disconnectUser(int t_DisconnectedId)
 	{
-		std::cout << "Player Disconnected!!!!\n";
-
 		auto disconnectedUser = std::ranges::find_if(
 		    m_OnlineUsers, [t_DisconnectedId](const auto& player)
 		    { return player.has_value() && (player->user->getConnectionId() == t_DisconnectedId); });
 
 		if (disconnectedUser != m_OnlineUsers.end())
 		{
-			std::cout << "Found Disconnected\n";
 			for (const auto& users : m_OnlineUsers)
 			{
 				if (users)
@@ -207,19 +242,20 @@ class tcp_server
 			}
 			disconnectedUser->reset();
 		}
+	}
 
-
-
-		/* for (auto& user : m_OnlineUsers)
+	void changePlrColor(int t_PlrId, int t_RgbR, int t_RgbG, int t_RgbB)
+	{
+		for (auto& users : m_OnlineUsers)
 		{
-			if (user)
+			if (users)
 			{
-				if (user->user->getConnectionId() == t_DisconnectedId)
-				{
-					std::cout << "Found disconnected\n";
-				}
+				std::cout << "Here in change color\n";
+				users->user->playerChangeColor(t_PlrId, t_RgbR, t_RgbG, t_RgbB);
+				users->color = Color{static_cast<unsigned char>(t_RgbR), static_cast<unsigned char>(t_RgbG),
+				                     static_cast<unsigned char>(t_RgbB)};
 			}
-		}*/
+		}
 	}
 
   private:

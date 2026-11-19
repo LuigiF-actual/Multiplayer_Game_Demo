@@ -1,5 +1,6 @@
 
 #include <iostream>
+#include <ranges>
 
 #include "raylib.h"
 #include "asio.hpp"
@@ -11,9 +12,26 @@
 #include "Includes/IPaddress.hpp"
 
 
+struct colorRec
+{
+	Rectangle body;
+	Color color;
+};
+
 int main()
 {
 	std::array<std::optional<Player>, ClSettings::MAX_PLAYERS> onlinePlrs;
+	std::array<colorRec, 4> colors;
+
+	auto rand_float = [](const float a, const float b) { return float(rand()) / float(RAND_MAX) * (b - a) + a; };
+
+	auto randColor = []() { return (unsigned char)(rand() % 256); };
+
+	for (const auto& [index, item] : std::views::enumerate(colors))
+	{
+		item = {{static_cast<float>(index) * 100.5f, 0.0f, 100.0f, 100.0f},
+		        {randColor(), randColor(), randColor(), 255}};
+	}
 
     int port{};
 	std::cout << "Enter port number: \n";
@@ -43,6 +61,7 @@ int main()
         BeginDrawing();
         ClearBackground(WHITE);
         plr.Update();
+
 		for (auto& onlinePlr : onlinePlrs)
 		{
             if (onlinePlr)
@@ -50,6 +69,18 @@ int main()
 				onlinePlr->Draw();
             }
 		}
+
+		for (const auto& colorBox : colors)
+		{
+			DrawRectangleRec(colorBox.body, colorBox.color);
+			if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(GetMousePosition(), colorBox.body))
+			{
+				plr.setPlayerColor(colorBox.color);
+				tcpConn.playerChangeColor(colorBox.color);
+			}
+		}
+
+
         EndDrawing();
     }
 

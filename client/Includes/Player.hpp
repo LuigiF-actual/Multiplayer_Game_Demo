@@ -37,6 +37,11 @@ class Player
         m_Body.y = newPos.y;
     }
 
+    void setPlayerColor(Color t_Color)
+    {
+		m_Color = t_Color;
+    }
+
     int m_PlayerId{};
 
   private:
