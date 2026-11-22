@@ -123,13 +123,6 @@ class TcpHandler
         );
     }
 
-    void testMsg()
-    {
-		m_Message = "TEST,\n";
-		asio::async_write(m_Socket, asio::buffer(m_Message),
-		                  [this](const std::error_code& e, size_t b) { this->handle_write(e, b); });
-    }
-
     void playerChangeColor(Color t_Color)
     {
 		m_Message = std::format("CHANGECOLOR,{},{},{}\n", t_Color.r, t_Color.g, t_Color.b);

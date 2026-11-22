@@ -11,6 +11,9 @@ FetchContent_MakeAvailable(asio)
 
 target_include_directories(server_demo PRIVATE "${asio_SOURCE_DIR}/include")
 
+FetchContent_Declare(json URL "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz")
+FetchContent_MakeAvailable(json)
+
 if(WIN32)
     target_link_libraries(server_demo PRIVATE ws2_32 mswsock)
     target_compile_definitions(server_demo PRIVATE NOGDI NOUSER)

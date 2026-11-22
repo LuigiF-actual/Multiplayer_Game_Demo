@@ -16,6 +16,7 @@ target_link_libraries(server_demo
     PRIVATE
     ws2_32
     mswsock
+    nlohmann_json::nlohmann_json
 )
 
 target_sources(server_demo

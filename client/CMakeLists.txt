@@ -17,6 +17,7 @@ target_link_libraries(client_demo
     ws2_32
     mswsock
     raylib
+    nlohmann_json::nlohmann_json
 )
 
 target_sources(client_demo
