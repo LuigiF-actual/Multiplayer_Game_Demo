@@ -6,6 +6,8 @@ set(HEADER_FILES
     "Includes/TCPConnetion.hpp"
     "Includes/ClientSettings.hpp"
     "Includes/IPaddress.hpp"
+    "Includes/MessageTypes.hpp"
+    "Includes/JsonStructs.hpp"
 )
 
 add_executable("client_demo")
