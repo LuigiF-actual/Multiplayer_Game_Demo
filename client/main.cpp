@@ -23,8 +23,6 @@ int main()
 	std::array<std::optional<Player>, ClSettings::MAX_PLAYERS> onlinePlrs;
 	std::array<colorRec, 4> colors;
 
-	auto rand_float = [](const float a, const float b) { return float(rand()) / float(RAND_MAX) * (b - a) + a; };
-
 	auto randColor = []() { return (unsigned char)(rand() % 256); };
 
 	for (const auto& [index, item] : std::views::enumerate(colors))
@@ -51,7 +49,7 @@ int main()
 
 
 
-    Player plr{0};
+    Player plr{tcpConn.getPlayerId()};
 
 
     while (!WindowShouldClose())

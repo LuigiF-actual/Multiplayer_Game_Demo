@@ -12,7 +12,7 @@ enum MessageType
 };
 
 // map TaskState values to JSON as strings
-NLOHMANN_JSON_SERIALIZE_ENUM(TaskState, {
+NLOHMANN_JSON_SERIALIZE_ENUM(MessageType, {
                                             {MSG_INVALID, nullptr},
                                             {MSG_NEWID, "newid"},
                                             {MSG_NEWPLAYER, "newplayer"},

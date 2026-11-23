@@ -2,6 +2,8 @@
 set(HEADER_FILES
     "Includes/TCPServer.hpp"
     "Includes/ColorDef.hpp"
+    "Includes/JsonStructs.hpp"
+    "Includes/MessageTypes.hpp"
 )
 
 set(SOURCES_FILES

@@ -43,7 +43,7 @@ class TcpHandler
 				    return;
 			    }
                 
-                json message = json::from_cbor(m_IncomingMsgBuf.begin(), m_IncomingMsgBuf.begin() + bytes_transferred);
+                json message = json::from_msgpack(m_IncomingMsgBuf.begin(), m_IncomingMsgBuf.begin() + bytes_transferred);
 
                 MessageType type = message.at("type").get<MessageType>();
                 
@@ -58,7 +58,7 @@ class TcpHandler
 				    playerLeave(message);
 				    break;
 			    case MessageType::MSG_CHANGECOLOR:
-				    playerChangeColor(message);
+				    plrChangeColor(message);
 				    break;
 			    case MessageType::MSG_INVALID:
 				    std::cerr << "Message type invalid\n";
@@ -71,9 +71,9 @@ class TcpHandler
 
     void playerChangeColor(Color t_Color)
     {
-		m_Message = {{"type", "CHANGECOLOR"}, {"Color", ns::color{t_Color.r, t_Color.g, t_Color.b, t_Color.a}}};
+		m_Message = {{"type", MessageType::MSG_CHANGECOLOR}, {"color", ns::color{t_Color.r, t_Color.g, t_Color.b, t_Color.a}}};
 
-		m_SendingBuf = nlohmann::json::to_cbor(m_Message);
+		m_SendingBuf = nlohmann::json::to_msgpack(m_Message);
 
             //std::format("CHANGECOLOR,{},{},{}\n", t_Color.r, t_Color.g, t_Color.b);
 		asio::async_write(m_Socket, asio::buffer(m_SendingBuf),
@@ -95,7 +95,8 @@ private:
     void assignId(const nlohmann::json& t_Msg)
     {
         m_ClientId = t_Msg.at("id").get<int>();
-		std::cout << "Received id from server" << m_ClientId << "\n";
+
+		std::cout << "Received id from server: " << m_ClientId << "\n";
     }
 
     void newPlayer(const nlohmann::json& t_Msg)
@@ -124,10 +125,12 @@ private:
 
     }
 
-    void playerChangeColor(const nlohmann::json& t_Msg)
+    void plrChangeColor(const nlohmann::json& t_Msg)
     {
 		int plrIdToRemove = t_Msg.at("id").get<int>();
-		ns::color color = t_Msg.at("Color").get<ns::color>();
+		ns::color color = t_Msg.at("color").get<ns::color>();
+
+        std::cout << t_Msg << "\n";
 
 		auto slotToChange = std::ranges::find_if(m_Players, [plrIdToRemove](const auto& player)
 		                                         { return player && player->m_PlayerId == plrIdToRemove; });    

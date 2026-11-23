@@ -8,12 +8,19 @@
 #include <ranges>
 #include <functional>
 #include <format>
+#include <queue>
+#include <array>
+#include <span>
+
 
 #include <thread>
 
 #include "asio.hpp"
+#include <nlohmann/json.hpp>
 
 #include "ColorDef.hpp"
+#include "MessageTypes.hpp"
+#include "JsonStructs.hpp"
 
 
 using asio::ip::tcp;
@@ -33,7 +40,7 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 		return m_Socket;
 	}
 
-	void start(int t_NewId)
+	/* void start(int t_NewId)
 	{
 		std::cout << "Sending new ID to new player\n";
 		m_Message = "NEWID," + std::to_string(t_NewId) + "\n";
@@ -43,44 +50,115 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
 
 		m_ConnectionId = t_NewId;
+	}*/
+
+	void start(int t_NewId)
+	{
+		nlohmann::json data = {{"type", MessageType::MSG_NEWID}, {"id", t_NewId}};
+		auto serializedJson{nlohmann::json::to_msgpack(data)};
+		send(std::move(serializedJson));
+		m_ConnectionId = t_NewId;
 	}
 
-	void newPlayerConnected(int t_NewPlrId)
+	/*void newPlayerConnected(int t_NewPlrId)
 	{
 		m_NewPlrMsg = std::format("NEWPLAYER,{}\n", t_NewPlrId);
 		auto self = shared_from_this();
 		asio::async_write(m_Socket, asio::buffer(m_NewPlrMsg),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}*/ 
+
+	void newPlayerConnected(int t_NewPlrId)
+	{
+		nlohmann::json data = {{"type", MessageType::MSG_NEWPLAYER}, {"id",t_NewPlrId}};
+		auto serializedJson{nlohmann::json::to_msgpack(data)};
+		send(std::move(serializedJson));
 	}
 
-	void playerDisconnected(int t_NewPlrId)
+	/* void playerDisconnected(int t_NewPlrId)
 	{
 		m_LeavePlrMsg = std::format("PLAYERLEAVE,{}\n", t_NewPlrId);
 
 		auto self = shared_from_this();
 		asio::async_write(m_Socket, asio::buffer(m_LeavePlrMsg),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}*/
+
+	void playerDisconnected(int t_PlrId)
+	{
+		nlohmann::json data = {{"type", MessageType::MSG_PLAYERLEAVE}, {"id", t_PlrId}};
+		auto serializedJson{nlohmann::json::to_msgpack(data)};
+
+		send(std::move(serializedJson));
 	}
 
-	void playerChangeColor(int t_PlrId,int t_RgbR, int t_RgbG, int t_RgbB)
+	/* void playerChangeColor(int t_PlrId, int t_RgbR, int t_RgbG, int t_RgbB)
 	{
 		m_PlrChangeColor = std::format("CHANGECOLOR,{},{},{},{}\n", t_PlrId, t_RgbR, t_RgbG, t_RgbB);
 
 		auto self = shared_from_this();
 		asio::async_write(m_Socket, asio::buffer(m_PlrChangeColor),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}*/
+	
+	void playerChangeColor(int t_PlrId ,ns::color t_Color)
+	{
+		nlohmann::json data = {{"type", MessageType::MSG_CHANGECOLOR}, {"id",t_PlrId}, {"color", t_Color}};
+		auto serializedJson{nlohmann::json::to_msgpack(data)};
+
+		send(std::move(serializedJson));
 	}
 
-	void playerChangeColor(int t_PlrId, Color t_Color)
+	/* void playerChangeColor(int t_PlrId, Color t_Color)
 	{
 		m_PlrChangeColor = std::format("CHANGECOLOR,{},{},{},{}\n", t_PlrId, t_Color.r, t_Color.g, t_Color.b);
 
 		auto self = shared_from_this();
 		asio::async_write(m_Socket, asio::buffer(m_PlrChangeColor),
 		                  [self](const std::error_code& e, size_t b) { self->handle_write(e, b); });
+	}*/
+
+	void receiveMsgs()
+	{
+		auto self = shared_from_this();
+
+		m_Socket.async_read_some(asio::buffer(m_IncomingMsg),
+		                         [self](const std::error_code& error, std::size_t bytes)
+		                         {
+			                         if (error)
+			                         {
+				                         if (error == asio::error::eof)
+				                         {
+					                         std::cout << "Client disconnected\n";
+					                         self->m_WarnPlrLeft(self->m_ConnectionId);
+				                         }
+				                         else if (error != asio::error::operation_aborted)
+				                         {
+					                         std::cerr << "TCP read error: " << error.message() << '\n';
+					                         self->m_WarnPlrLeft(self->m_ConnectionId);
+				                         }
+				                         return;
+			                         }
+
+									 nlohmann::json message = nlohmann::json::from_msgpack(
+			                             self->m_IncomingMsg.begin(), self->m_IncomingMsg.begin() + bytes);
+
+									 MessageType type = message.at("type").get<MessageType>();
+			                         std::cout << "Message: " << message << "\n";
+									 switch (type)
+									 {
+			                         case MessageType::MSG_CHANGECOLOR:
+				                         self->m_PlrColorChange(self->getConnectionId(),
+				                                                 message.at("color").get<ns::color>());
+				                         std::cout << "LOL : " << self->getConnectionId() << "\n";
+				                         break;
+									 }
+
+			                         self->receiveMsgs();
+		                         });
 	}
 
-	void receiveMessages()
+	/* void receiveMessages()
 	{
 
 		auto self = shared_from_this();
@@ -120,14 +198,14 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 
 		});
 
-	}
+	}*/
 
 	void setDisconnectFunc(std::function<void(int)> t_WarnServer)
 	{
 		m_WarnPlrLeft = t_WarnServer;
 	}
 
-	void setPlrColorChange(std::function<void(int,int,int,int)> t_PlrColorChange)
+	void setPlrColorChange(std::function<void(int,ns::color)> t_PlrColorChange)
 	{
 		m_PlrColorChange = t_PlrColorChange;
 	}
@@ -135,6 +213,11 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	int getConnectionId()
 	{
 		return m_ConnectionId;
+	}
+
+	void writeToClient()
+	{
+
 	}
 
   private:
@@ -147,7 +230,44 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	void handle_write(const std::error_code& e, size_t b)
 	{}
 
-	int m_ConnectionId{};
+	void send(std::vector<unsigned char>&& t_IncomingData)
+	{
+		bool isWritting = !m_OutGoingMsgQueue.empty();
+
+		m_OutGoingMsgQueue.push(std::move(t_IncomingData));
+
+		if (!isWritting)
+		{
+			writeNext();
+		}
+
+	}
+
+	void writeNext()
+	{
+		auto self = shared_from_this();
+
+		asio::async_write(m_Socket, asio::buffer(m_OutGoingMsgQueue.front()),
+		                  [self](const std::error_code& error, std::size_t) 
+			{
+				if (error)
+				{
+				    std::cerr << "Tcp write failded: " << error.message() << "\n"; 
+					self->m_OutGoingMsgQueue = {}; //theres no queue.clear()
+				    return;
+				}
+				
+				self->m_OutGoingMsgQueue.pop();
+
+				if (!self->m_OutGoingMsgQueue.empty())
+				    self->writeNext();
+			});
+
+	}
+
+  private:
+
+	int m_ConnectionId{1};
 	tcp::socket m_Socket;
 	std::string m_Message;
 	std::string m_NewPlrMsg;
@@ -155,14 +275,16 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	std::string m_PlrChangeColor;
 	asio::streambuf m_Response;
 	std::function<void(int)> m_WarnPlrLeft;
-	std::function<void(int,int,int,int)> m_PlrColorChange;
+	std::function<void(int,ns::color)> m_PlrColorChange;
+	std::queue<std::vector<unsigned char>> m_OutGoingMsgQueue;
+	std::array<unsigned char, 128> m_IncomingMsg;
 };
 
 struct OnlineUser
 {
 	int id{};
 	tcp_connection::pointer user;
-	Color color{230,41,55}; //RED default color both in client and server
+	ns::color color{230,41,55,255}; //RED default color both in client and server
 };
 
 class tcp_server
@@ -195,11 +317,10 @@ class tcp_server
 		{
 			std::cout << "Connection started!\n";
 			t_New_connection->start(m_CurrentId);
-			t_New_connection->setDisconnectFunc([this](int skt) { disconnectUser(skt); });
-			t_New_connection->setPlrColorChange([this](int t_Id, int t_R, int t_G, int t_B)
-			                                    { changePlrColor(t_Id, t_R, t_G, t_B); });
+			t_New_connection->setDisconnectFunc([this](int t_Id) { disconnectUser(t_Id); });
+			t_New_connection->setPlrColorChange([this](int t_Id, ns::color t_Color) { changePlrColor(t_Id, t_Color); });
 
-			t_New_connection->receiveMessages();
+			t_New_connection->receiveMsgs();
 
 			auto slot = std::ranges::find_if(m_OnlineUsers, [](const auto& player) { return !player.has_value(); });
 
@@ -244,16 +365,15 @@ class tcp_server
 		}
 	}
 
-	void changePlrColor(int t_PlrId, int t_RgbR, int t_RgbG, int t_RgbB)
+	void changePlrColor(int t_PlrId, ns::color t_Color)
 	{
 		for (auto& users : m_OnlineUsers)
 		{
 			if (users)
 			{
 				std::cout << "Here in change color\n";
-				users->user->playerChangeColor(t_PlrId, t_RgbR, t_RgbG, t_RgbB);
-				users->color = Color{static_cast<unsigned char>(t_RgbR), static_cast<unsigned char>(t_RgbG),
-				                     static_cast<unsigned char>(t_RgbB)};
+				users->user->playerChangeColor(t_PlrId, t_Color);
+				users->color = t_Color;
 			}
 		}
 	}
