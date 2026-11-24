@@ -114,7 +114,7 @@ private:
 	}
 
 private:
-	static constexpr auto s_tickInterval = std::chrono::milliseconds(20);
+	static constexpr auto s_tickInterval = std::chrono::milliseconds(50);
 	Player& m_Player;
 	std::array<std::optional<Player>, 256>& m_PlrArr;
 	std::chrono::steady_clock::time_point m_NextTick;

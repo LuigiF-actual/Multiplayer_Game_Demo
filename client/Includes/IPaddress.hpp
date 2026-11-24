@@ -1,8 +1,9 @@
 #pragma once
 
+#include <string>
 
 struct IPandPort
 {
-	const char* IP;
+	std::string IP;
 	int port;
 };

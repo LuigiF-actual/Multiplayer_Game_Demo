@@ -15,6 +15,10 @@ add_executable("client_demo")
 
 include(Dependencies.cmake)
 
+target_include_directories(client_demo PRIVATE
+    "${raygui_SOURCE_DIR}/src"
+)
+
 target_link_libraries(client_demo 
     PRIVATE
     ws2_32
@@ -29,8 +33,6 @@ target_sources(client_demo
     PRIVATE
         main.cpp
 )
-
-find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 
 find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 
