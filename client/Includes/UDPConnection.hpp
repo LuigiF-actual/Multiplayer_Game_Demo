@@ -47,20 +47,24 @@ private:
 			    if (error)
 			    {
 				    if (error != asio::error::operation_aborted)
+				    {
 					    std::cerr << "Timer error: " << error.message() << '\n';
+				    }
 
-				    return; // Stop if the timer was cancelled or failed.
+				    return; 
 			    }
 
 			    sendPlayerInfo();
 
-			    // Schedule from the previous planned tick to reduce drift.
+			    
 			    m_NextTick += s_tickInterval;
 
-			    // If we're behind, skip missed ticks rather than sending a burst.
+			    
 			    const auto now = std::chrono::steady_clock::now();
 			    if (m_NextTick <= now)
+			    {
 				    m_NextTick = now + s_tickInterval;
+			    }
 
 			    waitForTick();
 		    });
@@ -103,8 +107,8 @@ private:
 			{
 				if (onlinePlr)
 				{
-					onlinePlr->SetTarget(
-					    {(float)message.at("pos").get<ns::vector2>().x, (float)message.at("pos").get<ns::vector2>().y});
+					onlinePlr->SetTarget({static_cast<float>(message.at("pos").get<ns::vector2>().x),
+					                      static_cast<float>(message.at("pos").get<ns::vector2>().y)});
 				}
 			}
 

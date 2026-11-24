@@ -77,7 +77,7 @@ class TcpHandler
 
             //std::format("CHANGECOLOR,{},{},{}\n", t_Color.r, t_Color.g, t_Color.b);
 		asio::async_write(m_Socket, asio::buffer(m_SendingBuf),
-		                  [this](const std::error_code& e, size_t b) { this->handle_write(e, b); });
+		                  [this](const std::error_code& err, size_t bytes) { this->handle_write(err, bytes); });
     }
     
     int getPlayerId() const
@@ -87,7 +87,7 @@ class TcpHandler
 
 private:
 
-    void handle_write(const std::error_code& e, size_t b) 
+    void handle_write(const std::error_code& err, size_t bytes) 
     {
 
     }

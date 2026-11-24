@@ -42,22 +42,26 @@ IPandPort getServerAddress()
 		ClearBackground(RAYWHITE);
 
 		GuiLabel({100, 100, 300, 30}, "Server IPv4 address");
-		if (GuiTextBox({100, 140, 400, 40}, address, sizeof(address), editingAddress))
+		if (GuiTextBox({100, 140, 400, 40}, address, sizeof(address), editingAddress) == 1)
 		{
 			editingAddress = !editingAddress;
 		}
 
 		GuiLabel({100, 210, 300, 30}, "Port");
-		if (GuiValueBox({100, 250, 200, 40}, nullptr, &port, 1, 65535, editingPort))
+		if (GuiValueBox({100, 250, 200, 40}, nullptr, &port, 1, 65535, editingPort) == 1)
 		{
 			editingPort = !editingPort;
 		}
 
-		if (GuiButton({100, 340, 200, 50}, "Connect"))
+		if (GuiButton({100, 340, 200, 50}, "Connect") == 1)
+		{
 			connectClicked = true;
+		}
 
 		if (!errorMessage.empty())
+		{
 			DrawText(errorMessage.c_str(), 100, 420, 20, RED);
+		}
 
 		EndDrawing();
 
@@ -87,7 +91,7 @@ int main()
 	std::array<std::optional<Player>, ClSettings::MAX_PLAYERS> onlinePlrs;
 	std::array<colorRec, 4> colors;
 
-	auto randColor = []() { return (unsigned char)(rand() % 256); };
+	auto randColor = []() { return static_cast<unsigned char>(rand() % 256); };
 
 	for (const auto& [index, item] : std::views::enumerate(colors))
 	{

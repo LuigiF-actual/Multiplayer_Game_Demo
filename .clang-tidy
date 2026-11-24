@@ -6,6 +6,7 @@ Checks: >
     bugprone-*,
     modernize-*,
     readability-*,
+    -readability-indentifier-length,
     -modernize-use-trailing-return-type,
     -modernize-pass-by-value,
     -readability-uppercase-literal-suffix,

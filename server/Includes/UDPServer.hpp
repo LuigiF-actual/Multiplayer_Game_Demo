@@ -25,8 +25,8 @@ struct UdpUser
 class UdpConnection
 {
   public:
-  UdpConnection(asio::io_context& t_IoContext) 
-	  : m_Socket(t_IoContext, udp::endpoint(udp::v4(), 10'000)), m_Timer(t_IoContext)
+  UdpConnection(asio::io_context& t_IoContext,int t_SvPort) 
+	  : m_Socket(t_IoContext, udp::endpoint(udp::v4(), t_SvPort)), m_Timer(t_IoContext)
 	{
 		startReceive();
 		startTicking();

@@ -1,4 +1,3 @@
-
 set(HEADER_FILES
     "Includes/TCPServer.hpp"
     "Includes/ColorDef.hpp"
@@ -11,23 +10,27 @@ set(SOURCES_FILES
     "main.cpp"
 )
 
-add_executable("server_demo")
+add_executable(server_demo)
 
-Include(Dependencies.cmake)
+include(Dependencies.cmake)
 
-target_link_libraries(server_demo 
-    PRIVATE
-    ws2_32
-    mswsock
+find_package(Threads REQUIRED)
+
+target_link_libraries(server_demo PRIVATE
     nlohmann_json::nlohmann_json
+    Threads::Threads
 )
 
-target_sources(server_demo
-    PUBLIC 
-    ${HEADER_FILES}
-    PRIVATE 
-    ${SOURCES_FILES}
+if(WIN32)
+    target_link_libraries(server_demo PRIVATE
+        ws2_32
+        mswsock
+    )
+endif()
 
+target_sources(server_demo PRIVATE
+    ${HEADER_FILES}
+    ${SOURCES_FILES}
 )
 
 find_program(CLANG_TIDY_EXE NAMES clang-tidy)

@@ -1,5 +1,3 @@
-
-
 set(HEADER_FILES
     "Includes/Player.hpp"
     "Includes/PlayerInformation.hpp"
@@ -11,27 +9,32 @@ set(HEADER_FILES
     "Includes/JsonStructs.hpp"
 )
 
-add_executable("client_demo")
+add_executable(client_demo)
 
 include(Dependencies.cmake)
+
+find_package(Threads REQUIRED)
 
 target_include_directories(client_demo PRIVATE
     "${raygui_SOURCE_DIR}/src"
 )
 
-target_link_libraries(client_demo 
-    PRIVATE
-    ws2_32
-    mswsock
+target_link_libraries(client_demo PRIVATE
     raylib
     nlohmann_json::nlohmann_json
+    Threads::Threads
 )
 
-target_sources(client_demo
-    PUBLIC 
-        ${HEADER_FILES}
-    PRIVATE
-        main.cpp
+if(WIN32)
+    target_link_libraries(client_demo PRIVATE
+        ws2_32
+        mswsock
+    )
+endif()
+
+target_sources(client_demo PRIVATE
+    ${HEADER_FILES}
+    main.cpp
 )
 
 find_program(CLANG_TIDY_EXE NAMES clang-tidy)
