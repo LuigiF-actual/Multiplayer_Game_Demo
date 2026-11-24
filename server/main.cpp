@@ -5,6 +5,7 @@
 #include "asio.hpp"
 
 #include "Includes/TCPServer.hpp"
+#include "Includes/UDPServer.hpp"
 
 void getServerPorts(int& t_Port)
 {
@@ -23,7 +24,7 @@ int main()
 	
 	asio::io_context mainContext;
 	tcp_server tcpHandler{mainContext, 10'000};
-
+	UdpConnection udpConn{mainContext};
 
 	mainContext.run();
 

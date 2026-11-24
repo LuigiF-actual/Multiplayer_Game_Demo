@@ -150,6 +150,7 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 			                         case MessageType::MSG_CHANGECOLOR:
 				                         self->m_PlrColorChange(self->getConnectionId(),
 				                                                 message.at("color").get<ns::color>());
+
 				                         std::cout << "LOL : " << self->getConnectionId() << "\n";
 				                         break;
 									 }

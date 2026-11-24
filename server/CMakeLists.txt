@@ -4,6 +4,7 @@ set(HEADER_FILES
     "Includes/ColorDef.hpp"
     "Includes/JsonStructs.hpp"
     "Includes/MessageTypes.hpp"
+    "Includes/UDPServer.hpp"
 )
 
 set(SOURCES_FILES

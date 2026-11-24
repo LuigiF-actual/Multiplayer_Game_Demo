@@ -31,6 +31,19 @@ class Player
         return {m_Body.x, m_Body.y};
     }
 
+    void MoveToTarget()
+    {
+		Vector2 newPos = Vector2MoveTowards({m_Body.x, m_Body.y}, m_Target, m_Speed*2.0f * GetFrameTime());
+
+        m_Body.x = newPos.x;
+		m_Body.y = newPos.y;
+    }
+
+    void SetTarget(Vector2 t_Target)
+    {
+		m_Target = t_Target;
+    }
+
     void setPlayerPos(Vector2 newPos)
     {
         m_Body.x = newPos.x;
@@ -68,6 +81,7 @@ class Player
     }
 
   private:
+	Vector2 m_Target{100.0f,100.0f};
     float m_Speed{550.0f};
     Color m_Color{RED};
     Rectangle m_Body{100, 100, 250, 250};

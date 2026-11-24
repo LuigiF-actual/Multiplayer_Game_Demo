@@ -3,6 +3,7 @@
 #include <ranges>
 
 #include "raylib.h"
+#include "raymath.h"
 #include "asio.hpp"
 
 
@@ -10,13 +11,17 @@
 #include "Includes/TCPConnetion.hpp"
 #include "Includes/ClientSettings.hpp"
 #include "Includes/IPaddress.hpp"
+#include "Includes/UDPConnection.hpp"
 
+#define RAYGUI_IMPLEMENTATION
+#include "raygui.h"
 
 struct colorRec
 {
 	Rectangle body;
 	Color color;
 };
+
 
 int main()
 {
@@ -35,21 +40,25 @@ int main()
 	std::cout << "Enter port number: \n";
     std::cin >> port;
 
+	
     asio::io_context mainContext;
 	TcpHandler tcpConn{mainContext, {"127.0.0.1", 10000}, onlinePlrs};
 	tcpConn.startReading();
+
 
     while (tcpConn.getPlayerId() == 0)
     {
 		mainContext.poll();
     }
+    Player plr{tcpConn.getPlayerId()};
 
+	UdpConnection udpConn{mainContext, {"127.0.0.1", 10000}, onlinePlrs, plr};
 
     InitWindow(720, 720, "Client");
 
 
 
-    Player plr{tcpConn.getPlayerId()};
+
 
 
     while (!WindowShouldClose())
@@ -64,6 +73,7 @@ int main()
 		{
             if (onlinePlr)
             {
+				onlinePlr->MoveToTarget();
 				onlinePlr->Draw();
             }
 		}
@@ -78,6 +88,10 @@ int main()
 			}
 		}
 
+		if (IsKeyDown(KEY_I))
+		{
+			plr.setPlayerPos(Vector2MoveTowards(plr.PlayerPos(), {0.0f, 0.0f}, 500*GetFrameTime()));
+		}
 
         EndDrawing();
     }
