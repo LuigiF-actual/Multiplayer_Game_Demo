@@ -21,6 +21,7 @@
 #include "ColorDef.hpp"
 #include "MessageTypes.hpp"
 #include "JsonStructs.hpp"
+#include "MessageFrame.hpp"
 
 
 using asio::ip::tcp;
@@ -74,42 +75,61 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	void receiveMsgs()
 	{
 		auto self = shared_from_this();
+		asio::async_read(m_Socket, asio::buffer(m_Header),
+		    [self](const std::error_code& error, std::size_t)
+		    {
+			    if (error) { self->readFailed(error); return; }
+			    try
+			    {
+				    auto size = MessageFrame::readSize(
+				        std::string_view(self->m_Header.data(), self->m_Header.size()));
+				    self->m_Payload.resize(size);
+				    self->receivePayload();
+			    }
+			    catch (const std::exception& e)
+			    {
+				    std::cerr << "Invalid frame: " << e.what() << '\n';
+				    self->disconnect();
+			    }
+		    });
+	}
 
-		m_Socket.async_read_some(asio::buffer(m_IncomingMsg),
-		                         [self](const std::error_code& error, std::size_t bytes)
-		                         {
-			                         if (error)
-			                         {
-				                         if (error == asio::error::eof)
-				                         {
-					                         std::cout << "Client disconnected\n";
-					                         self->m_WarnPlrLeft(self->m_ConnectionId);
-				                         }
-				                         else if (error != asio::error::operation_aborted)
-				                         {
-					                         std::cerr << "TCP read error: " << error.message() << '\n';
-					                         self->m_WarnPlrLeft(self->m_ConnectionId);
-				                         }
-				                         return;
-			                         }
+	void receivePayload()
+	{
+		auto self = shared_from_this();
+		asio::async_read(m_Socket, asio::buffer(m_Payload),
+		    [self](const std::error_code& error, std::size_t)
+		    {
+			    if (error) { self->readFailed(error); return; }
+			    try
+			    {
+				    auto message = nlohmann::json::from_msgpack(self->m_Payload);
+				    auto type = message.at("type").get<MessageType>();
+				    if (type == MessageType::MSG_CHANGECOLOR)
+					    self->m_PlrColorChange(self->m_ConnectionId, message.at("color").get<ns::color>());
+			    }
+			    catch (const nlohmann::json::exception& e)
+			    {
+				    std::cerr << "Invalid TCP message: " << e.what() << '\n';
+				    self->disconnect();
+				    return;
+			    }
+			    self->receiveMsgs();
+		    });
+	}
 
-									 nlohmann::json message = nlohmann::json::from_msgpack(
-			                             self->m_IncomingMsg.begin(), self->m_IncomingMsg.begin() + bytes);
+	void readFailed(const std::error_code& error)
+	{
+		if (error == asio::error::operation_aborted) return;
+		std::cerr << "TCP read ended: " << error.message() << '\n';
+		disconnect();
+	}
 
-									 MessageType type = message.at("type").get<MessageType>();
-			                         std::cout << "Message: " << message << "\n";
-									 switch (type)
-									 {
-			                         case MessageType::MSG_CHANGECOLOR:
-				                         self->m_PlrColorChange(self->getConnectionId(),
-				                                                 message.at("color").get<ns::color>());
-
-				                         std::cout << "LOL : " << self->getConnectionId() << "\n";
-				                         break;
-									 }
-
-			                         self->receiveMsgs();
-		                         });
+	void disconnect()
+	{
+		std::error_code ignored;
+		m_Socket.close(ignored);
+		if (m_WarnPlrLeft) m_WarnPlrLeft(m_ConnectionId);
 	}
 
 	void setDisconnectFunc(std::function<void(int)> t_WarnServer)
@@ -146,7 +166,7 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	{
 		bool isWritting = !m_OutGoingMsgQueue.empty();
 
-		m_OutGoingMsgQueue.push(std::move(t_IncomingData));
+		m_OutGoingMsgQueue.push(MessageFrame::make(t_IncomingData));
 
 		if (!isWritting)
 		{
@@ -189,7 +209,8 @@ class tcp_connection : public std::enable_shared_from_this<tcp_connection>
 	std::function<void(int)> m_WarnPlrLeft;
 	std::function<void(int,ns::color)> m_PlrColorChange;
 	std::queue<std::vector<unsigned char>> m_OutGoingMsgQueue;
-	std::array<unsigned char, 128> m_IncomingMsg;
+	std::array<char, MessageFrame::HeaderSize> m_Header{};
+	std::vector<unsigned char> m_Payload;
 };
 
 struct OnlineUser
@@ -208,6 +229,11 @@ class tcp_server
 		std::cout << "At server\n";
 		start_accept();
 	} 
+
+	void setPlayerRemovedCallback(std::function<void(int)> callback)
+	{
+		m_PlayerRemoved = std::move(callback);
+	}
 
   private:
 	void start_accept() 
@@ -268,12 +294,13 @@ class tcp_server
 		{
 			for (const auto& users : m_OnlineUsers)
 			{
-				if (users)
+				if (users && users->id != t_DisconnectedId)
 				{
 					users->user->playerDisconnected(t_DisconnectedId);
 				}
 			}
 			disconnectedUser->reset();
+			if (m_PlayerRemoved) m_PlayerRemoved(t_DisconnectedId);
 		}
 	}
 
@@ -285,13 +312,15 @@ class tcp_server
 			{
 				std::cout << "Here in change color\n";
 				users->user->playerChangeColor(t_PlrId, t_Color);
-				users->color = t_Color;
+				if (users->id == t_PlrId)
+					users->color = t_Color;
 			}
 		}
 	}
 
   private:
 	int m_CurrentId{1};
+	std::function<void(int)> m_PlayerRemoved;
 	asio::io_context& m_IoContext;
 	tcp::acceptor m_Acceptor;
 	std::array<std::optional<OnlineUser>, 256> m_OnlineUsers;

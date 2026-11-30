@@ -22,7 +22,7 @@ struct colorRec
 	Color color;
 };
 
-IPandPort getServerAddress()
+std::optional<IPandPort> getServerAddress()
 {
 	// GuiTextBox needs a writable buffer, including space for '\0'.
 	char address[64] = "127.0.0.1";
@@ -84,6 +84,7 @@ IPandPort getServerAddress()
 			}
 		}
 	}
+	return std::nullopt;
 }
 
 int main()
@@ -101,17 +102,24 @@ int main()
 
     InitWindow(720, 720, "Client");
 
-	IPandPort svAddr = getServerAddress();
+	auto address = getServerAddress();
+	if (!address) { CloseWindow(); return 0; }
+	IPandPort svAddr = *address;
 
     asio::io_context mainContext;
 	TcpHandler tcpConn{mainContext, svAddr, onlinePlrs};
 	tcpConn.startReading();
 
 
-    while (tcpConn.getPlayerId() == 0)
+    while (tcpConn.getPlayerId() == 0 && !tcpConn.failed() && !WindowShouldClose())
     {
 		mainContext.poll();
+		BeginDrawing();
+		ClearBackground(RAYWHITE);
+		DrawText("Connecting...", 20, 20, 20, BLACK);
+		EndDrawing();
     }
+	if (tcpConn.failed() || WindowShouldClose()) { CloseWindow(); return 1; }
     Player plr{tcpConn.getPlayerId()};
 
 	UdpConnection udpConn{mainContext, svAddr, onlinePlrs, plr};

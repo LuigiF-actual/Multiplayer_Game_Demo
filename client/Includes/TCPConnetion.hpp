@@ -5,6 +5,8 @@
 #include <ranges>
 #include <optional>
 #include <format>
+#include <queue>
+#include "MessageFrame.hpp"
 
 #include "asio.hpp"
 #include <nlohmann/json.hpp>
@@ -34,38 +36,24 @@ class TcpHandler
     {
         using nlohmann::json;
 
-        m_Socket.async_read_some(asio::buffer(m_IncomingMsgBuf),
+        asio::async_read(m_Socket, asio::buffer(m_Header),
 		                         [this](const asio::error_code& error,std::size_t bytes_transferred) 
             { 
                 if (error)
 			    {
 				    std::cerr << "TCP connection ended: " << error.message() << '\n';
+				    m_Failed = true;
 				    return;
 			    }
                 
-                json message = json::from_msgpack(m_IncomingMsgBuf.begin(), m_IncomingMsgBuf.begin() + bytes_transferred);
-
-                MessageType type = message.at("type").get<MessageType>();
-                
-                switch (type) {
-			    case MessageType::MSG_NEWID:
-				    assignId(message);
-                    break;
-			    case MessageType::MSG_NEWPLAYER:
-				    newPlayer(message);
-                    break;
-			    case MessageType::MSG_PLAYERLEAVE:
-				    playerLeave(message);
-				    break;
-			    case MessageType::MSG_CHANGECOLOR:
-				    plrChangeColor(message);
-				    break;
-			    case MessageType::MSG_INVALID:
-				    std::cerr << "Message type invalid\n";
-				    break;
+                try {
+                    auto size = MessageFrame::readSize(std::string_view(m_Header.data(), m_Header.size()));
+                    m_Payload.resize(size);
+                    readPayload();
+                } catch (const std::exception& ex) {
+                    std::cerr << "Invalid header: " << ex.what() << '\n';
+                    m_Failed = true;
                 }
-
-                 startReading();
             });
     }
 
@@ -73,19 +61,56 @@ class TcpHandler
     {
 		m_Message = {{"type", MessageType::MSG_CHANGECOLOR}, {"color", ns::color{t_Color.r, t_Color.g, t_Color.b, t_Color.a}}};
 
-		m_SendingBuf = nlohmann::json::to_msgpack(m_Message);
-
-            //std::format("CHANGECOLOR,{},{},{}\n", t_Color.r, t_Color.g, t_Color.b);
-		asio::async_write(m_Socket, asio::buffer(m_SendingBuf),
-		                  [this](const std::error_code& err, size_t bytes) { this->handle_write(err, bytes); });
+		send(nlohmann::json::to_msgpack(m_Message));
     }
     
     int getPlayerId() const
     {
         return m_ClientId;
     }
+    bool failed() const { return m_Failed; }
 
 private:
+
+    void readPayload()
+    {
+        asio::async_read(m_Socket, asio::buffer(m_Payload),
+            [this](const std::error_code& error, std::size_t)
+            {
+                if (error) { std::cerr << "TCP read: " << error.message() << '\n'; m_Failed = true; return; }
+                try {
+                    auto message = nlohmann::json::from_msgpack(m_Payload);
+                    switch (message.at("type").get<MessageType>()) {
+                    case MessageType::MSG_NEWID: assignId(message); break;
+                    case MessageType::MSG_NEWPLAYER: newPlayer(message); break;
+                    case MessageType::MSG_PLAYERLEAVE: playerLeave(message); break;
+                    case MessageType::MSG_CHANGECOLOR: plrChangeColor(message); break;
+                    default: std::cerr << "Invalid message type\n"; break;
+                    }
+                } catch (const nlohmann::json::exception& ex) {
+                    std::cerr << "Invalid message: " << ex.what() << '\n'; m_Failed = true; return;
+                }
+                startReading();
+            });
+    }
+
+    void send(std::vector<unsigned char> payload)
+    {
+        bool busy = !m_Outgoing.empty();
+        m_Outgoing.push(MessageFrame::make(payload));
+        if (!busy) writeNext();
+    }
+
+    void writeNext()
+    {
+        asio::async_write(m_Socket, asio::buffer(m_Outgoing.front()),
+            [this](const std::error_code& error, std::size_t)
+            {
+                if (error) { std::cerr << "TCP write: " << error.message() << '\n'; m_Outgoing = {}; m_Failed = true; return; }
+                m_Outgoing.pop();
+                if (!m_Outgoing.empty()) writeNext();
+            });
+    }
 
     void handle_write(const std::error_code& err, size_t bytes) 
     {
@@ -148,8 +173,10 @@ private:
     tcp::socket m_Socket;
 	nlohmann::json m_Message;
     //std::string m_Message;
-	std::array<unsigned char, 256> m_IncomingMsgBuf;
-	std::vector<unsigned char> m_SendingBuf;
+	std::array<char, MessageFrame::HeaderSize> m_Header{};
+	std::vector<unsigned char> m_Payload;
+	std::queue<std::vector<unsigned char>> m_Outgoing;
+	bool m_Failed{false};
 };
 
 

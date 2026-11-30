@@ -32,6 +32,12 @@ class UdpConnection
 		startTicking();
 	}
 
+  void removePlayer(int id)
+  {
+      std::erase_if(m_OnlinePlayerMovements,
+          [id](const UdpUser& user) { return user.plrId == id; });
+  }
+
   void startReceive()
   {
 	  m_Socket.async_receive_from(asio::buffer(m_IncomingBuf), m_Sender,

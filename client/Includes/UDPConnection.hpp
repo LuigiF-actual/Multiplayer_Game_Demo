@@ -5,6 +5,7 @@
 #include <iostream>
 #include <array>
 #include <vector>
+#include <memory>
 
 #include "asio.hpp"
 #include <nlohmann/json.hpp>
@@ -77,10 +78,10 @@ private:
 		m_Msg = {{"type", UdpMessageType::MSG_PLRPOS},
 		         {"id", m_Player.m_PlayerId}, {"pos", position}};
 
-		m_OutGoingMsgs = nlohmann::json::to_msgpack(m_Msg);
+		auto packet = std::make_shared<std::vector<unsigned char>>(nlohmann::json::to_msgpack(m_Msg));
 
-		m_Socket.async_send(asio::buffer(m_OutGoingMsgs),
-		                    [this](const std::error_code& error, std::size_t bytes)
+		m_Socket.async_send(asio::buffer(*packet),
+		                    [packet](const std::error_code& error, std::size_t bytes)
 		                    {
 			                    if (error)
 			                    {
@@ -103,12 +104,14 @@ private:
 			nlohmann::json message =
 			    nlohmann::json::from_msgpack(m_IncomingMsgs.begin(), m_IncomingMsgs.begin() + bytes);
 
+			const int playerId = message.at("id").get<int>();
+			const auto position = message.at("pos").get<ns::vector2>();
 			for (auto& onlinePlr : m_PlrArr)
 			{
-				if (onlinePlr)
+				if (onlinePlr && onlinePlr->m_PlayerId == playerId)
 				{
-					onlinePlr->SetTarget({static_cast<float>(message.at("pos").get<ns::vector2>().x),
-					                      static_cast<float>(message.at("pos").get<ns::vector2>().y)});
+					onlinePlr->SetTarget({static_cast<float>(position.x), static_cast<float>(position.y)});
+					break;
 				}
 			}
 

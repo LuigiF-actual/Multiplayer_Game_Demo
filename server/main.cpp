@@ -25,6 +25,7 @@ int main()
 	asio::io_context mainContext;
 	tcp_server tcpHandler{mainContext, serverPort};
 	UdpConnection udpConn{mainContext, serverPort};
+	tcpHandler.setPlayerRemovedCallback([&udpConn](int id) { udpConn.removePlayer(id); });
 
 	mainContext.run();
 

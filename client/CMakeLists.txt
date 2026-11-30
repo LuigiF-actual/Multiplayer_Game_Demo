@@ -7,6 +7,7 @@ set(HEADER_FILES
     "Includes/IPaddress.hpp"
     "Includes/MessageTypes.hpp"
     "Includes/JsonStructs.hpp"
+    "Includes/MessageFrame.hpp"
 )
 
 add_executable(client_demo)

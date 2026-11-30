@@ -4,6 +4,7 @@ set(HEADER_FILES
     "Includes/JsonStructs.hpp"
     "Includes/MessageTypes.hpp"
     "Includes/UDPServer.hpp"
+    "Includes/MessageFrame.hpp"
 )
 
 set(SOURCES_FILES
